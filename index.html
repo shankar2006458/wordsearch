@@ -1,0 +1,1654 @@
+<!doctype html>
+<html lang="en" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Word Search Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <script src="/_sdk/data_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+      font-family: 'Space Grotesk', sans-serif;
+      -webkit-user-select: none;
+      -moz-user-select: none;
+      -ms-user-select: none;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    
+    .grid-cell {
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    
+    .grid-cell:not(.found):hover {
+      transform: scale(1.1);
+    }
+    
+    .grid-cell.selecting {
+      animation: pop 0.2s ease;
+    }
+    
+    @keyframes pop {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.2); }
+      100% { transform: scale(1.1); }
+    }
+    
+    .grid-cell.found {
+      animation: foundPulse 0.5s ease;
+    }
+    
+    @keyframes foundPulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.15); }
+      100% { transform: scale(1); }
+    }
+    
+    .word-item {
+      transition: all 0.3s ease;
+    }
+    
+    .word-item.found {
+      animation: slideFound 0.4s ease forwards;
+    }
+    
+    @keyframes slideFound {
+      0% { transform: translateX(0); }
+      50% { transform: translateX(10px); }
+      100% { transform: translateX(0); }
+    }
+    
+    .confetti {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      pointer-events: none;
+      animation: confettiFall 3s ease-out forwards;
+    }
+    
+    @keyframes confettiFall {
+      0% { transform: translateY(-100px) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100%) rotate(720deg); opacity: 0; }
+    }
+    
+    @keyframes slideDown {
+      from { transform: translate(-50%, -100%); opacity: 0; }
+      to { transform: translate(-50%, 0); opacity: 1; }
+    }
+    
+    @keyframes slideUp {
+      from { transform: translate(-50%, 0); opacity: 1; }
+      to { transform: translate(-50%, -100%); opacity: 0; }
+    }
+    
+    .shake {
+      animation: shake 0.3s ease;
+    }
+    
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    
+    .highlight-line {
+      position: absolute;
+      pointer-events: none;
+      border-radius: 20px;
+      z-index: 10;
+      transition: opacity 0.2s ease;
+    }
+    
+    .modal-overlay {
+      backdrop-filter: blur(8px);
+    }
+    
+    .btn-primary {
+      transition: all 0.2s ease;
+    }
+    
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+    
+    .progress-ring {
+      transition: stroke-dashoffset 0.5s ease;
+    }
+    
+
+    
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    
+    ::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.2);
+      border-radius: 3px;
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+ </head>
+ <body class="h-full bg-slate-900 text-white overflow-auto pb-8"><!-- Landing Page -->
+  <div id="landing-page" class="h-full w-full flex flex-col justify-start p-4 overflow-auto">
+   <div class="w-full max-w-md mx-auto my-auto"><!-- Hero Section -->
+    <div class="text-center mb-6">
+      <h1 id="landing-title"
+        class="flex items-center justify-center gap-2 text-4xl font-bold mb-2 bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+        <span class="text-white inline-block w-14 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-3xl mb-3 shadow-2xl transition-transform hover:scale-110">🔍</span>
+        <span>Word Search Pro</span>
+      </h1>
+     <p class="text-slate-400 text-sm">Challenge your mind with classic word puzzles</p>
+    </div><!-- Settings Card -->
+    <div class="bg-slate-800/50 rounded-2xl p-4 shadow-2xl border border-slate-700/50 backdrop-blur-sm"><!-- Difficulty -->
+     <div class="mb-4"><label class="block text-xs font-semibold text-slate-300 mb-2">Difficulty Level</label>
+      <div class="grid grid-cols-3 gap-2"><button class="difficulty-btn px-3 py-2 rounded-lg text-xs font-medium transition-all" data-difficulty="easy">
+        <div class="text-base mb-1">
+         😊
+        </div> Easy </button> <button class="difficulty-btn px-3 py-2 rounded-lg text-xs font-medium transition-all" data-difficulty="medium">
+        <div class="text-base mb-1">
+         🤔
+        </div> Medium </button> <button class="difficulty-btn px-3 py-2 rounded-lg text-xs font-medium transition-all" data-difficulty="hard">
+        <div class="text-base mb-1">
+         🔥
+        </div> Hard </button>
+      </div>
+     </div><!-- Grid Size -->
+     <div class="mb-4"><label class="block text-xs font-semibold text-slate-300 mb-2">Grid Size</label>
+      <div class="grid grid-cols-3 gap-2"><button class="size-btn px-3 py-2 rounded-lg text-xs font-medium transition-all" data-size="10">10×10</button> <button class="size-btn px-3 py-2 rounded-lg text-xs font-medium transition-all" data-size="12">12×12</button> <button class="size-btn px-3 py-2 rounded-lg text-xs font-medium transition-all" data-size="15">15×15</button>
+      </div>
+     </div><!-- Game Mode -->
+     <div class="mb-4"><label class="block text-xs font-semibold text-slate-300 mb-2">Game Mode</label>
+      <div class="grid grid-cols-2 gap-2"><button class="mode-btn px-3 py-2 rounded-lg text-xs font-medium transition-all" data-mode="relax">
+        <div class="text-base mb-1">
+         😌
+        </div> Relax Mode </button> <button class="mode-btn px-3 py-2 rounded-lg text-xs font-medium transition-all" data-mode="timed">
+        <div class="text-base mb-1">
+         ⏱️
+        </div> Timed Challenge </button>
+      </div>
+     </div><!-- Theme Pack -->
+     <div class="mb-4"><label class="block text-xs font-semibold text-slate-300 mb-2">Word Theme</label>
+      <div class="grid grid-cols-3 gap-2"><button class="theme-btn px-2 py-2 rounded-lg text-xs font-medium transition-all" data-theme="animals">🦁 Animals</button> <button class="theme-btn px-2 py-2 rounded-lg text-xs font-medium transition-all" data-theme="coding">💻 Coding</button> <button class="theme-btn px-2 py-2 rounded-lg text-xs font-medium transition-all" data-theme="nature">🌿 Nature</button> <button class="theme-btn px-2 py-2 rounded-lg text-xs font-medium transition-all" data-theme="food">🍕 Food</button> <button class="theme-btn px-2 py-2 rounded-lg text-xs font-medium transition-all" data-theme="space">🚀 Space</button> <button class="theme-btn px-2 py-2 rounded-lg text-xs font-medium transition-all" data-theme="sports">⚽ Sports</button>
+      </div>
+     </div><!-- Visual Settings -->
+     <div class="mb-4"><label class="block text-xs font-semibold text-slate-300 mb-2">Display Options</label>
+      <div class="space-y-2">
+       <div class="flex items-center justify-between p-2 rounded-lg bg-slate-700/30">
+        <div class="flex items-center gap-2"><span class="text-base">🎨</span> <span class="text-xs font-medium">High Contrast</span>
+        </div><button id="contrast-toggle" class="w-10 h-5 rounded-full bg-slate-700 relative transition-colors"> <span class="absolute left-0.5 top-0.5 w-4 h-4 rounded-full bg-white transition-transform"></span> </button>
+       </div>
+       <div class="flex items-center justify-between p-2 rounded-lg bg-slate-700/30">
+        <div class="flex items-center gap-2"><span class="text-base">🔊</span> <span class="text-xs font-medium">Sound Effects</span>
+        </div><button id="sound-toggle" class="w-10 h-5 rounded-full bg-slate-700 relative transition-colors"> <span class="absolute left-0.5 top-0.5 w-4 h-4 rounded-full bg-white transition-transform"></span> </button>
+       </div>
+      </div>
+     </div><!-- Highlight Color -->
+     <div class="mb-4"><label class="block text-xs font-semibold text-slate-300 mb-2">Highlight Color</label>
+      <div class="flex gap-2 justify-center"><button class="color-btn w-10 h-10 rounded-lg bg-emerald-500 border-2 border-transparent hover:border-white transition-all shadow-lg" data-color="#10b981"></button> <button class="color-btn w-10 h-10 rounded-lg bg-cyan-500 border-2 border-transparent hover:border-white transition-all shadow-lg" data-color="#06b6d4"></button> <button class="color-btn w-10 h-10 rounded-lg bg-violet-500 border-2 border-transparent hover:border-white transition-all shadow-lg" data-color="#8b5cf6"></button> <button class="color-btn w-10 h-10 rounded-lg bg-pink-500 border-2 border-transparent hover:border-white transition-all shadow-lg" data-color="#ec4899"></button> <button class="color-btn w-10 h-10 rounded-lg bg-amber-500 border-2 border-transparent hover:border-white transition-all shadow-lg" data-color="#f59e0b"></button>
+      </div>
+     </div><!-- Start Button --> <button id="start-game-btn" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 font-bold text-base hover:from-emerald-400 hover:to-cyan-400 transition-all shadow-xl"> 🎮 Start Game </button>
+    </div><!-- Features -->
+    <div class="grid grid-cols-3 gap-3 mt-4 text-center">
+     <div class="bg-slate-800/30 rounded-lg p-3 border border-slate-700/30">
+      <div class="text-xl mb-1">
+       💡
+      </div>
+      <div class="text-xs text-slate-400">
+       3 Hints
+      </div>
+     </div>
+     <div class="bg-slate-800/30 rounded-lg p-3 border border-slate-700/30">
+      <div class="text-xl mb-1">
+       ⭐
+      </div>
+      <div class="text-xs text-slate-400">
+       Ratings
+      </div>
+     </div>
+     <div class="bg-slate-800/30 rounded-lg p-3 border border-slate-700/30">
+      <div class="text-xl mb-1">
+       📊
+      </div>
+      <div class="text-xs text-slate-400">
+       Progress
+      </div>
+     </div>
+    </div>
+   </div>
+  </div><!-- Game Screen (initially hidden) -->
+  <div id="app" class="h-full w-full flex-col hidden"><!-- Header -->
+   <header id="game-header" class="flex items-center justify-between p-3 bg-slate-800/50 border-b border-slate-700/50">
+    <div class="flex items-center gap-2">
+     <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-500 flex items-center justify-center text-xl">
+      🔍
+     </div>
+     <div>
+      <h1 id="title-display" class="text-base font-semibold text-white">Word Search Pro</h1>
+      <p id="theme-display" class="text-xs text-slate-400">Classic Theme</p>
+     </div>
+    </div>
+    <div class="flex items-center gap-2"><button id="hint-btn" class="p-2 rounded-lg bg-amber-500/20 text-amber-400 hover:bg-amber-500/30 transition-colors" title="Hint">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+      </svg></button>
+    </div>
+   </header><!-- Game Stats Bar -->
+   <div id="stats-bar" class="flex items-center justify-between px-3 py-2 bg-slate-800/30">
+    <div class="flex items-center gap-3">
+     <div class="flex items-center gap-2">
+      <svg class="w-4 h-4 text-emerald-400" fill="currentColor" viewbox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" />
+      </svg><span id="words-progress" class="text-sm font-medium">0 / 0</span>
+     </div>
+     <div class="flex items-center gap-2">
+      <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg><span id="timer-display" class="text-sm font-medium tabular-nums">00:00</span>
+     </div>
+    </div>
+    <div class="flex items-center gap-3">
+     <div class="flex items-center gap-2"><span class="text-amber-400 text-sm">⭐</span> <span id="live-score" class="text-sm font-bold text-amber-400">0</span>
+     </div>
+     <div class="flex items-center gap-2"><span class="text-violet-400 text-sm">🎯</span> <span id="live-accuracy" class="text-sm font-medium text-violet-400">--</span>
+     </div><span id="difficulty-badge" class="px-2 py-1 text-xs font-medium rounded-full bg-emerald-500/20 text-emerald-400">Easy</span> <span id="hints-remaining" class="text-xs text-slate-400">💡 3</span>
+    </div>
+   </div><!-- Main Game Area -->
+   <main class="flex-1 flex flex-col gap-3 p-3 overflow-auto"><!-- Grid Container -->
+    <div class="flex-1 flex items-center justify-center">
+     <div id="grid-wrapper" class="relative bg-slate-800/50 rounded-2xl p-3 shadow-xl border border-slate-700/50">
+      <div id="grid-container" class="grid gap-1 relative"><!-- Grid cells will be generated here -->
+      </div>
+      <div id="highlight-layer" class="absolute inset-0 pointer-events-none"><!-- Selection highlights will be rendered here -->
+      </div>
+     </div>
+    </div><!-- Word List Sidebar -->
+    <aside class="bg-slate-800/30 rounded-xl p-3 border border-slate-700/30">
+     <div class="flex items-center justify-between mb-3">
+      <h2 class="font-semibold text-sm text-slate-200">Words to Find</h2>
+      <div class="relative w-10 h-10">
+       <svg class="w-10 h-10 transform -rotate-90"><circle cx="20" cy="20" r="16" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="3" /> <circle id="progress-ring" cx="20" cy="20" r="16" fill="none" stroke="url(#progressGradient)" stroke-width="3" stroke-linecap="round" stroke-dasharray="100.5" stroke-dashoffset="100.5" class="progress-ring" /> <defs>
+         <lineargradient id="progressGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+          <stop offset="0%" stop-color="#34d399" />
+          <stop offset="100%" stop-color="#22d3ee" />
+         </lineargradient>
+        </defs>
+       </svg><span id="progress-percent" class="absolute inset-0 flex items-center justify-center text-xs font-medium">0%</span>
+      </div>
+     </div>
+     <div id="word-list" class="space-y-2 max-h-60 overflow-y-auto pr-2"><!-- Words will be listed here -->
+     </div>
+    </aside>
+   </main><!-- Bottom Actions -->
+   <footer class="p-3 bg-slate-800/30 border-t border-slate-700/30">
+    <div class="flex items-center justify-center gap-3"><button id="new-game-btn" class="btn-primary px-4 py-2 rounded-lg bg-gradient-to-r from-emerald-500 to-cyan-500 font-medium text-sm hover:from-emerald-400 hover:to-cyan-400"> New Game </button>
+     <div class="relative"><button id="restart-btn" class="px-4 py-2 rounded-lg bg-slate-700/50 font-medium text-sm hover:bg-slate-700 transition-colors flex items-center gap-2"> Restart 
+       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+       </svg></button>
+      <div id="restart-menu" class="hidden absolute bottom-full mb-2 right-0 bg-slate-800 rounded-lg shadow-2xl border border-slate-700 overflow-hidden min-w-[200px]"><button id="restart-same" class="w-full px-4 py-3 text-left text-sm hover:bg-slate-700 transition-colors flex items-center gap-2"> <span class="text-lg">🔄</span>
+        <div>
+         <div class="font-medium">
+          Restart Puzzle
+         </div>
+         <div class="text-xs text-slate-400">
+          Same grid
+         </div>
+        </div></button> <button id="restart-new-same" class="w-full px-4 py-3 text-left text-sm hover:bg-slate-700 transition-colors flex items-center gap-2"> <span class="text-lg">🎲</span>
+        <div>
+         <div class="font-medium">
+          New Puzzle
+         </div>
+         <div class="text-xs text-slate-400">
+          Same settings
+         </div>
+        </div></button> <button id="restart-new-theme" class="w-full px-4 py-3 text-left text-sm hover:bg-slate-700 transition-colors flex items-center gap-2"> <span class="text-lg">✨</span>
+        <div>
+         <div class="font-medium">
+          New Theme
+         </div>
+         <div class="text-xs text-slate-400">
+          Fresh start
+         </div>
+        </div></button>
+      </div>
+     </div>
+    </div>
+   </footer>
+  </div><!-- Settings Modal (kept but not accessible during game) -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden">
+   <div class="modal-overlay absolute inset-0 bg-black/60" id="settings-backdrop"></div>
+   <div class="absolute inset-0 flex items-center justify-center p-4">
+    <div class="bg-slate-800 rounded-2xl w-full max-w-md max-h-[90%] overflow-auto shadow-2xl border border-slate-700">
+     <div class="p-6">
+      <div class="flex items-center justify-between mb-6">
+       <h2 class="text-xl font-semibold">Settings</h2><button id="close-settings" class="p-2 rounded-lg hover:bg-slate-700 transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+        </svg></button>
+      </div><!-- Difficulty -->
+      <div class="mb-6"><label class="block text-sm font-medium text-slate-300 mb-3">Difficulty</label>
+       <div class="grid grid-cols-3 gap-2"><button class="difficulty-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-difficulty="easy">Easy</button> <button class="difficulty-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-difficulty="medium">Medium</button> <button class="difficulty-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-difficulty="hard">Hard</button>
+       </div>
+      </div><!-- Grid Size -->
+      <div class="mb-6"><label class="block text-sm font-medium text-slate-300 mb-3">Grid Size</label>
+       <div class="grid grid-cols-3 gap-2"><button class="size-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-size="10">10×10</button> <button class="size-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-size="12">12×12</button> <button class="size-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-size="15">15×15</button>
+       </div>
+      </div><!-- Game Mode -->
+      <div class="mb-6"><label class="block text-sm font-medium text-slate-300 mb-3">Game Mode</label>
+       <div class="grid grid-cols-2 gap-2"><button class="mode-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-mode="relax">😌 Relax</button> <button class="mode-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-mode="timed">⏱️ Timed</button>
+       </div>
+      </div><!-- Theme Pack -->
+      <div class="mb-6"><label class="block text-sm font-medium text-slate-300 mb-3">Word Theme</label>
+       <div class="grid grid-cols-2 gap-2"><button class="theme-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-theme="animals">🦁 Animals</button> <button class="theme-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-theme="coding">💻 Coding</button> <button class="theme-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-theme="nature">🌿 Nature</button> <button class="theme-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-theme="food">🍕 Food</button> <button class="theme-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-theme="space">🚀 Space</button> <button class="theme-btn px-3 py-2 rounded-lg text-sm font-medium transition-all" data-theme="sports">⚽ Sports</button>
+       </div>
+      </div><!-- Visual Settings -->
+      <div class="mb-6"><label class="block text-sm font-medium text-slate-300 mb-3">Display</label>
+       <div class="space-y-3">
+        <div class="flex items-center justify-between"><span class="text-sm text-slate-400">High Contrast</span> <button id="contrast-toggle" class="w-12 h-6 rounded-full bg-slate-700 relative transition-colors"> <span class="absolute left-1 top-1 w-4 h-4 rounded-full bg-white transition-transform"></span> </button>
+        </div>
+        <div class="flex items-center justify-between"><span class="text-sm text-slate-400">Sound Effects</span> <button id="sound-toggle" class="w-12 h-6 rounded-full bg-slate-700 relative transition-colors"> <span class="absolute left-1 top-1 w-4 h-4 rounded-full bg-white transition-transform"></span> </button>
+        </div>
+       </div>
+      </div><!-- Highlight Color -->
+      <div class="mb-6"><label class="block text-sm font-medium text-slate-300 mb-3">Highlight Color</label>
+       <div class="flex gap-2"><button class="color-btn w-8 h-8 rounded-full bg-emerald-500 border-2 border-transparent hover:border-white transition-all" data-color="#10b981"></button> <button class="color-btn w-8 h-8 rounded-full bg-cyan-500 border-2 border-transparent hover:border-white transition-all" data-color="#06b6d4"></button> <button class="color-btn w-8 h-8 rounded-full bg-violet-500 border-2 border-transparent hover:border-white transition-all" data-color="#8b5cf6"></button> <button class="color-btn w-8 h-8 rounded-full bg-pink-500 border-2 border-transparent hover:border-white transition-all" data-color="#ec4899"></button> <button class="color-btn w-8 h-8 rounded-full bg-amber-500 border-2 border-transparent hover:border-white transition-all" data-color="#f59e0b"></button>
+       </div>
+      </div><button id="apply-settings" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 font-semibold hover:from-emerald-400 hover:to-cyan-400 transition-all"> Apply &amp; New Game </button>
+     </div>
+    </div>
+   </div>
+  </div><!-- Victory Modal -->
+  <div id="victory-modal" class="fixed inset-0 z-50 hidden">
+   <div class="modal-overlay absolute inset-0 bg-black/70"></div>
+   <div class="absolute inset-0 flex items-center justify-center p-4">
+    <div class="bg-gradient-to-br from-slate-800 to-slate-900 rounded-2xl w-full max-w-sm shadow-2xl border border-emerald-500/30 overflow-hidden">
+     <div class="p-8 text-center">
+      <div class="text-6xl mb-4">
+       🎉
+      </div>
+      <h2 class="text-2xl font-bold mb-2 bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">Puzzle Complete!</h2>
+      <p class="text-slate-400 mb-6">Congratulations on finding all words!</p>
+      <div class="grid grid-cols-2 gap-3 mb-4">
+       <div class="bg-slate-700/50 rounded-xl p-3">
+        <div id="victory-time" class="text-xl font-bold text-emerald-400">
+         00:00
+        </div>
+        <div class="text-xs text-slate-400">
+         Time
+        </div>
+       </div>
+       <div class="bg-slate-700/50 rounded-xl p-3">
+        <div id="victory-words" class="text-xl font-bold text-cyan-400">
+         0
+        </div>
+        <div class="text-xs text-slate-400">
+         Words
+        </div>
+       </div>
+      </div>
+      <div class="grid grid-cols-2 gap-3 mb-6">
+       <div class="bg-slate-700/50 rounded-xl p-3">
+        <div id="victory-accuracy" class="text-xl font-bold text-violet-400">
+         100%
+        </div>
+        <div class="text-xs text-slate-400">
+         Accuracy
+        </div>
+       </div>
+       <div class="bg-slate-700/50 rounded-xl p-3">
+        <div id="victory-stars" class="text-xl font-bold text-amber-400">
+         ⭐⭐⭐
+        </div>
+        <div class="text-xs text-slate-400">
+         Rating
+        </div>
+       </div>
+      </div>
+      <div class="bg-slate-700/30 rounded-xl p-3 mb-6">
+       <div class="flex items-center justify-between"><span class="text-sm text-slate-400">Final Score</span> <span id="victory-score" class="text-2xl font-bold text-amber-400">0</span>
+       </div>
+      </div>
+      <div class="flex gap-3"><button id="play-again-btn" class="flex-1 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 font-semibold hover:from-emerald-400 hover:to-cyan-400 transition-all"> Play Again </button> <button id="share-btn" class="px-4 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 transition-colors">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewbox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+        </svg></button>
+      </div>
+     </div>
+    </div>
+   </div>
+  </div><!-- Confirm Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden">
+   <div class="modal-overlay absolute inset-0 bg-black/60"></div>
+   <div class="absolute inset-0 flex items-center justify-center p-4">
+    <div class="bg-slate-800 rounded-xl w-full max-w-xs p-6 shadow-2xl border border-slate-700">
+     <p id="confirm-message" class="text-center mb-6">Are you sure?</p>
+     <div class="flex gap-3"><button id="confirm-cancel" class="flex-1 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 transition-colors">Cancel</button> <button id="confirm-ok" class="flex-1 py-2 rounded-lg bg-red-500 hover:bg-red-400 transition-colors">Confirm</button>
+     </div>
+    </div>
+   </div>
+  </div>
+  <script>
+    // Word Search Pro - Production Game Engine
+    (function() {
+      'use strict';
+
+      // ==================== CONFIGURATION ====================
+      const defaultConfig = {
+        game_title: 'Word Search Pro',
+        background_color: '#0f172a',
+        surface_color: '#1e293b',
+        text_color: '#f1f5f9',
+        primary_color: '#10b981',
+        secondary_color: '#06b6d4'
+      };
+
+      let config = { ...defaultConfig };
+
+      // ==================== WORD THEMES ====================
+      const wordThemes = {
+        animals: {
+          name: 'Animals',
+          words: ['ELEPHANT', 'GIRAFFE', 'PENGUIN', 'DOLPHIN', 'TIGER', 'ZEBRA', 'KOALA', 'PANDA', 'EAGLE', 'SHARK', 'LION', 'BEAR', 'WOLF', 'FOX', 'OWL','MONKEY', 
+          'LEOPARD', 'CHEETAH', 'RHINOCEROS', 'HIPPOPOTAMUS', 'CROCODILE', 'ALLIGATOR', 'KANGAROO', 'OSTRICH', 'FLAMINGO', 'PELICAN', 'SQUIRREL', 'RACCOON', 'BUFFALO', 'ANTELOPE']
+        },
+        coding: {
+          name: 'Coding',
+          words: ['FUNCTION', 'VARIABLE', 'ARRAY', 'LOOP', 'CLASS', 'OBJECT', 'STRING', 'NUMBER', 'BOOLEAN', 'ASYNC', 'CODE', 'DATA', 'API', 'BUG','JAVASCRIPT', 
+          'PYTHON', 'REACT', 'ANGULAR', 'VUE', 'NODE', 'EXPRESS', 'MONGODB', 'FIREBASE', 'MYSQL', 'HTML', 'CSS', 'DEBUGGER', 'COMPILER', 'ALGORITHM', 'GIT']
+        },
+        nature: {
+          name: 'Nature',
+          words: ['MOUNTAIN', 'WATERFALL', 'FOREST', 'OCEAN', 'RIVER', 'VALLEY', 'DESERT', 'ISLAND', 'MEADOW', 'CANYON', 'LAKE', 'TREE', 'RAIN', 'SUN', 'VOLCANO', 
+        'GLACIER', 'RAINBOW', 'HORIZON', 'SUNSET', 'SUNRISE', 'CLIFF', 'PLATEAU', 'LAGOON', 'WETLAND', 'RAINFOREST', 'TUNDRA', 'SAVANNA', 'ESTUARY', 'DELTA', 'SKY']
+        },
+        food: {
+          name: 'Food',
+          words: ['SPAGHETTI', 'CHOCOLATE', 'SANDWICH', 'PANCAKE', 'AVOCADO', 'PIZZA', 'BURGER', 'SALAD', 'SUSHI', 'TACO', 'BREAD', 'RICE', 'SOUP', 'CAKE', 'PASTA', 
+        'NOODLES', 'OMELET', 'PANINI', 'LASAGNA', 'CURRY', 'STEAK', 'DONUT', 'MUFFIN', 'BISCUIT', 'CHEESE', 'YOGURT', 'PUDDING', 'WAFFLE', 'CEREAL', 'PIE']
+        },
+        space: {
+          name: 'Space',
+          words: ['ASTRONAUT', 'SATELLITE', 'GALAXY', 'PLANET', 'ROCKET', 'COMET', 'NEBULA', 'COSMOS', 'ORBIT', 'LUNAR', 'STAR', 'MOON', 'MARS', 'SUN', 'ASTEROID', 
+          'SUPERNOVA', 'BLACKHOLE', 'SPACESHIP', 'TELESCOPE', 'METEOR', 'GRAVITY', 'ECLIPSE', 'SOLAR', 'STELLAR', 'UNIVERSE', 'QUASAR', 'ORBITAL', 'SATURN', 'VENUS']
+        },
+        sports: {
+          name: 'Sports',
+          words: ['BASKETBALL', 'BASEBALL', 'SWIMMING', 'TENNIS', 'SOCCER', 'HOCKEY', 'BOXING', 'GOLF', 'RUGBY', 'RACE', 'GOAL', 'TEAM', 'WIN', 'RUN','CRICKET', 
+          'KABADDI', 'KHO', 'BADMINTON', 'WRESTLING', 'ARCHERY', 'ATHLETICS', 'WEIGHTLIFTING', 'MARATHON', 'CYCLING', 'VOLLEYBALL', 'FOOTBALL', 'TABLETENNIS']
+        }
+      };
+     
+      // ==================== GAME STATE ====================
+      let gameState = {
+        grid: [],
+        gridSize: 10,
+        words: [],
+        wordPositions: [],
+        foundWords: new Set(),
+        difficulty: 'easy',
+        gameMode: 'relax',
+        theme: 'animals',
+        highlightColor: '#10b981',
+        highContrast: false,
+        soundEnabled: true,
+        isSelecting: false,
+        selectionStart: null,
+        selectionEnd: null,
+        selectionPath: [],
+        timerInterval: null,
+        timeElapsed: 0,
+        hintsRemaining: 3,
+        puzzleId: null,
+        gameRecord: null,
+        mistakeCount: 0,
+        successCount: 0,
+        lastWordFoundTime: Date.now(),
+        bonusHintsEarned: 0,
+        stuckCheckInterval: null,
+        totalScore: 0,
+        wordsFoundWithoutHint: 0
+      };
+
+      // ==================== DOM REFERENCES ====================
+      const elements = {
+        gridContainer: document.getElementById('grid-container'),
+        highlightLayer: document.getElementById('highlight-layer'),
+        wordList: document.getElementById('word-list'),
+        wordsProgress: document.getElementById('words-progress'),
+        timerDisplay: document.getElementById('timer-display'),
+        progressRing: document.getElementById('progress-ring'),
+        progressPercent: document.getElementById('progress-percent'),
+        difficultyBadge: document.getElementById('difficulty-badge'),
+        hintsRemaining: document.getElementById('hints-remaining'),
+        titleDisplay: document.getElementById('title-display'),
+        themeDisplay: document.getElementById('theme-display'),
+        settingsModal: document.getElementById('settings-modal'),
+        victoryModal: document.getElementById('victory-modal'),
+        confirmModal: document.getElementById('confirm-modal'),
+        liveScore: document.getElementById('live-score'),
+        liveAccuracy: document.getElementById('live-accuracy')
+      };
+
+      // ==================== UTILITY FUNCTIONS ====================
+      function generateId() {
+        return Date.now().toString(36) + Math.random().toString(36).substr(2);
+      }
+
+      function formatTime(seconds) {
+        const mins = Math.floor(seconds / 60);
+        const secs = seconds % 60;
+        return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+      }
+
+      function shuffleArray(array) {
+        const shuffled = [...array];
+        for (let i = shuffled.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+        }
+        return shuffled;
+      }
+
+      // ==================== GRID GENERATION ====================
+      function createEmptyGrid(size) {
+        return Array(size).fill(null).map(() => Array(size).fill(''));
+      }
+
+      function canPlaceWord(grid, word, row, col, dRow, dCol) {
+        const size = grid.length;
+        for (let i = 0; i < word.length; i++) {
+          const newRow = row + i * dRow;
+          const newCol = col + i * dCol;
+          if (newRow < 0 || newRow >= size || newCol < 0 || newCol >= size) return false;
+          if (grid[newRow][newCol] !== '' && grid[newRow][newCol] !== word[i]) return false;
+        }
+        return true;
+      }
+
+      function placeWord(grid, word, row, col, dRow, dCol) {
+        const positions = [];
+        for (let i = 0; i < word.length; i++) {
+          const newRow = row + i * dRow;
+          const newCol = col + i * dCol;
+          grid[newRow][newCol] = word[i];
+          positions.push({ row: newRow, col: newCol });
+        }
+        return positions;
+      }
+
+      function getDirections(difficulty) {
+        const directions = [
+          { dRow: 0, dCol: 1 },   // Right
+          { dRow: 1, dCol: 0 },   // Down
+        ];
+        
+        if (difficulty === 'medium' || difficulty === 'hard') {
+          directions.push(
+            { dRow: 1, dCol: 1 },   // Diagonal down-right
+            { dRow: 1, dCol: -1 },  // Diagonal down-left
+          );
+        }
+        
+        if (difficulty === 'hard') {
+          directions.push(
+            { dRow: 0, dCol: -1 },  // Left (reversed)
+            { dRow: -1, dCol: 0 },  // Up (reversed)
+            { dRow: -1, dCol: -1 }, // Diagonal up-left
+            { dRow: -1, dCol: 1 },  // Diagonal up-right
+          );
+        }
+        
+        return directions;
+      }
+
+      function generatePuzzle() {
+        const size = gameState.gridSize;
+        const grid = createEmptyGrid(size);
+        const directions = getDirections(gameState.difficulty);
+        const themeWords = wordThemes[gameState.theme].words;
+        
+        // Select words based on grid size
+        const wordCount = Math.min(Math.floor(size * 0.8), themeWords.length);
+        const availableWords = themeWords.filter(w => w.length <= size);
+        const selectedWords = shuffleArray(availableWords).slice(0, wordCount);
+        
+        const wordPositions = [];
+        const placedWords = [];
+        
+        for (const word of selectedWords) {
+          let placed = false;
+          const shuffledDirs = shuffleArray([...directions]);
+          
+          for (let attempt = 0; attempt < 100 && !placed; attempt++) {
+            const dir = shuffledDirs[attempt % shuffledDirs.length];
+            const row = Math.floor(Math.random() * size);
+            const col = Math.floor(Math.random() * size);
+            
+            if (canPlaceWord(grid, word, row, col, dir.dRow, dir.dCol)) {
+              const positions = placeWord(grid, word, row, col, dir.dRow, dir.dCol);
+              wordPositions.push({ word, positions, found: false });
+              placedWords.push(word);
+              placed = true;
+            }
+          }
+        }
+        
+        // Fill empty cells with random letters
+        const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+        for (let row = 0; row < size; row++) {
+          for (let col = 0; col < size; col++) {
+            if (grid[row][col] === '') {
+              grid[row][col] = letters[Math.floor(Math.random() * letters.length)];
+            }
+          }
+        }
+        
+        gameState.grid = grid;
+        gameState.words = placedWords;
+        gameState.wordPositions = wordPositions;
+        gameState.puzzleId = generateId();
+      }
+
+      // ==================== RENDERING ====================
+      function renderGrid() {
+        const container = elements.gridContainer;
+        const size = gameState.gridSize;
+        
+        // Calculate cell size optimized for mobile
+        const maxWidth = Math.min(window.innerWidth - 32, 400);
+        const cellSize = Math.floor(maxWidth / size) - 3;
+        
+        container.style.gridTemplateColumns = `repeat(${size}, ${cellSize}px)`;
+        container.innerHTML = '';
+        
+        gameState.grid.forEach((row, rowIdx) => {
+          row.forEach((letter, colIdx) => {
+            const cell = document.createElement('div');
+            cell.className = 'grid-cell flex items-center justify-center rounded-lg bg-slate-700/50 text-white font-semibold border border-slate-600/30';
+            cell.style.width = `${cellSize}px`;
+            cell.style.height = `${cellSize}px`;
+            cell.style.fontSize = `${Math.max(10, cellSize * 0.4)}px`;
+            cell.textContent = letter;
+            cell.dataset.row = rowIdx;
+            cell.dataset.col = colIdx;
+            
+            container.appendChild(cell);
+          });
+        });
+        
+        // Clear highlight layer
+        elements.highlightLayer.innerHTML = '';
+      }
+
+      function renderWordList() {
+        const container = elements.wordList;
+        container.innerHTML = '';
+        
+        gameState.words.forEach(word => {
+          const item = document.createElement('div');
+          item.className = `word-item flex items-center gap-2 px-3 py-2 rounded-lg transition-all ${
+            gameState.foundWords.has(word) 
+              ? 'found bg-emerald-500/20 text-emerald-400' 
+              : 'bg-slate-700/30 text-slate-300'
+          }`;
+          item.dataset.word = word;
+          
+          const icon = document.createElement('span');
+          icon.className = 'text-sm';
+          icon.textContent = gameState.foundWords.has(word) ? '✓' : '○';
+          
+          const text = document.createElement('span');
+          text.className = `text-sm font-medium ${gameState.foundWords.has(word) ? 'line-through opacity-70' : ''}`;
+          text.textContent = word;
+          
+          item.appendChild(icon);
+          item.appendChild(text);
+          container.appendChild(item);
+        });
+      }
+
+      function updateProgress() {
+        const found = gameState.foundWords.size;
+        const total = gameState.words.length;
+        const percent = total > 0 ? Math.round((found / total) * 100) : 0;
+        
+        elements.wordsProgress.textContent = `${found} / ${total}`;
+        elements.progressPercent.textContent = `${percent}%`;
+        
+        // Update progress ring
+        const circumference = 2 * Math.PI * 16;
+        const offset = circumference - (percent / 100) * circumference;
+        elements.progressRing.style.strokeDashoffset = offset;
+      }
+
+      function updateTimer() {
+        elements.timerDisplay.textContent = formatTime(gameState.timeElapsed);
+      }
+
+      function updateLiveStats() {
+        // Update score
+        elements.liveScore.textContent = gameState.totalScore;
+        
+        // Update accuracy - only show when there are attempts
+        const totalAttempts = gameState.successCount + gameState.mistakeCount;
+        if (totalAttempts > 0) {
+          const accuracy = Math.round((gameState.successCount / totalAttempts) * 100);
+          elements.liveAccuracy.textContent = `${accuracy}%`;
+        } else {
+          elements.liveAccuracy.textContent = '--';
+        }
+      }
+
+      // ==================== SELECTION LOGIC ====================
+      function getCellAt(row, col) {
+        return elements.gridContainer.querySelector(`[data-row="${row}"][data-col="${col}"]`);
+      }
+
+
+
+      function getLinePath(start, end) {
+        const path = [];
+        const dRow = Math.sign(end.row - start.row);
+        const dCol = Math.sign(end.col - start.col);
+        const length = Math.max(Math.abs(end.row - start.row), Math.abs(end.col - start.col));
+        
+        // Check if it's a valid straight line
+        const rowDiff = Math.abs(end.row - start.row);
+        const colDiff = Math.abs(end.col - start.col);
+        
+        if (rowDiff !== 0 && colDiff !== 0 && rowDiff !== colDiff) {
+          return []; // Not a valid diagonal
+        }
+        
+        for (let i = 0; i <= length; i++) {
+          path.push({
+            row: start.row + i * dRow,
+            col: start.col + i * dCol
+          });
+        }
+        
+        return path;
+      }
+
+      function highlightPath(path, isTemp = false) {
+        // Remove ALL temporary highlights first (but preserve found word highlights)
+        document.querySelectorAll('.grid-cell').forEach(cell => {
+          if (!cell.classList.contains('found')) {
+            cell.classList.remove('selecting');
+            cell.style.backgroundColor = '';
+          }
+        });
+        
+        if (path.length === 0) return;
+        
+        // Apply new highlights only to cells in the current path
+        path.forEach(pos => {
+          const cell = getCellAt(pos.row, pos.col);
+          if (cell && !cell.classList.contains('found')) {
+            cell.classList.add('selecting');
+            cell.style.backgroundColor = `${gameState.highlightColor}40`;
+          }
+        });
+      }
+
+      function clearSelection() {
+        gameState.isSelecting = false;
+        gameState.selectionStart = null;
+        gameState.selectionEnd = null;
+        gameState.selectionPath = [];
+        
+        document.querySelectorAll('.grid-cell.selecting').forEach(cell => {
+          cell.classList.remove('selecting');
+          cell.style.backgroundColor = '';
+        });
+      }
+
+      function checkWord(path) {
+        if (path.length < 2) return null;
+        
+        const selectedLetters = path.map(pos => gameState.grid[pos.row][pos.col]).join('');
+        const reversedLetters = [...selectedLetters].reverse().join('');
+        
+        for (const wp of gameState.wordPositions) {
+          if (wp.found) continue;
+          
+          const matches = (
+            (wp.word === selectedLetters || wp.word === reversedLetters) &&
+            path.length === wp.positions.length
+          );
+          
+          if (matches) {
+            // Verify positions match
+            const positionsMatch = path.every((pos, i) => 
+              (pos.row === wp.positions[i].row && pos.col === wp.positions[i].col) ||
+              (pos.row === wp.positions[wp.positions.length - 1 - i].row && 
+               pos.col === wp.positions[wp.positions.length - 1 - i].col)
+            );
+            
+            if (positionsMatch) return wp;
+          }
+        }
+        
+        return null;
+      }
+
+      function calculateWordScore(wordPos) {
+        let score = 0;
+        
+        // Base score for word length
+        score += wordPos.word.length * 10;
+        
+        // Bonus for diagonal words
+        const firstPos = wordPos.positions[0];
+        const secondPos = wordPos.positions[1];
+        const dRow = Math.abs(secondPos.row - firstPos.row);
+        const dCol = Math.abs(secondPos.col - firstPos.col);
+        
+        if (dRow > 0 && dCol > 0) {
+          score += 20; // Diagonal bonus
+        }
+        
+        // Bonus for longer words
+        if (wordPos.word.length >= 8) {
+          score += 30;
+        } else if (wordPos.word.length >= 6) {
+          score += 15;
+        }
+        
+        // Difficulty multiplier
+        const diffMultiplier = {
+          easy: 1,
+          medium: 1.5,
+          hard: 2
+        };
+        score = Math.round(score * diffMultiplier[gameState.difficulty]);
+        
+        return score;
+      }
+
+      function markWordFound(wordPos, foundWithHint = false) {
+        wordPos.found = true;
+        gameState.foundWords.add(wordPos.word);
+        gameState.successCount++;
+        gameState.lastWordFoundTime = Date.now();
+        
+        // Calculate and add score
+        const wordScore = calculateWordScore(wordPos);
+        gameState.totalScore += wordScore;
+        
+        // Count words found without hints
+        if (!foundWithHint) {
+          gameState.wordsFoundWithoutHint++;
+          
+          // Check for bonus hint (every 3 words found WITHOUT using hint)
+          if (gameState.wordsFoundWithoutHint % 3 === 0 && gameState.foundWords.size < gameState.words.length) {
+            gameState.hintsRemaining++;
+            gameState.bonusHintsEarned++;
+            updateHintsDisplay();
+            
+            // Show bonus notification
+            showBonusNotification('🎁 Bonus Hint!');
+          }
+        }
+        
+        // Animate found cells
+        wordPos.positions.forEach((pos, i) => {
+          setTimeout(() => {
+            const cell = getCellAt(pos.row, pos.col);
+            if (cell) {
+              cell.classList.add('found');
+              cell.style.backgroundColor = `${gameState.highlightColor}50`;
+              cell.style.color = gameState.highlightColor;
+            }
+          }, i * 50);
+        });
+        
+        // Update word list
+        const wordItem = elements.wordList.querySelector(`[data-word="${wordPos.word}"]`);
+        if (wordItem) {
+          wordItem.classList.add('found');
+          wordItem.classList.remove('bg-slate-700/30', 'text-slate-300');
+          wordItem.classList.add('bg-emerald-500/20', 'text-emerald-400');
+          wordItem.querySelector('span:first-child').textContent = '✓';
+          wordItem.querySelector('span:last-child').classList.add('line-through', 'opacity-70');
+        }
+        
+        updateProgress();
+        updateLiveStats();
+        
+        // Check for victory
+        if (gameState.foundWords.size === gameState.words.length) {
+          setTimeout(showVictory, 500);
+        }
+      }
+
+      function showBonusNotification(text) {
+        const notification = document.createElement('div');
+        notification.className = 'fixed top-20 left-1/2 transform -translate-x-1/2 bg-amber-500 text-white px-6 py-3 rounded-xl font-bold shadow-2xl z-50';
+        notification.style.animation = 'slideDown 0.3s ease, slideUp 0.3s ease 1.7s';
+        notification.textContent = text;
+        document.body.appendChild(notification);
+        
+        setTimeout(() => notification.remove(), 2000);
+      }
+
+      // ==================== INPUT HANDLERS ====================
+      function handleSelectionStart(e) {
+        const cell = e.target.closest('.grid-cell');
+        if (!cell) return;
+        
+        e.preventDefault();
+        
+        gameState.isSelecting = true;
+        gameState.selectionStart = {
+          row: parseInt(cell.dataset.row),
+          col: parseInt(cell.dataset.col)
+        };
+        gameState.selectionPath = [gameState.selectionStart];
+        
+        highlightPath(gameState.selectionPath, true);
+      }
+
+      function handleSelectionMove(e) {
+        if (!gameState.isSelecting) return;
+        
+        e.preventDefault();
+        
+        let target;
+        if (e.touches) {
+          const touch = e.touches[0];
+          target = document.elementFromPoint(touch.clientX, touch.clientY);
+        } else {
+          target = e.target;
+        }
+        
+        const cell = target?.closest?.('.grid-cell');
+        if (!cell) return;
+        
+        const end = {
+          row: parseInt(cell.dataset.row),
+          col: parseInt(cell.dataset.col)
+        };
+        
+        const path = getLinePath(gameState.selectionStart, end);
+        if (path.length > 0) {
+          gameState.selectionPath = path;
+          gameState.selectionEnd = end;
+          highlightPath(path, true);
+        }
+      }
+
+      function handleSelectionEnd(e) {
+        if (!gameState.isSelecting) return;
+        
+        e.preventDefault();
+        
+        const wordPos = checkWord(gameState.selectionPath);
+        
+        if (wordPos) {
+          // Check if this word was found using a hint
+          const usedHint = wordPos.usedHint || false;
+          markWordFound(wordPos, usedHint);
+        } else if (gameState.selectionPath.length >= 3) {
+          // Only count as mistake if selection was at least 3 cells (intentional word attempt)
+          gameState.mistakeCount++;
+          updateLiveStats();
+          
+          // Shake animation for invalid selection
+          elements.gridContainer.classList.add('shake');
+          setTimeout(() => elements.gridContainer.classList.remove('shake'), 300);
+        }
+        
+        clearSelection();
+      }
+
+      // ==================== TIMER ====================
+      function startTimer() {
+        if (gameState.timerInterval) clearInterval(gameState.timerInterval);
+        if (gameState.stuckCheckInterval) clearInterval(gameState.stuckCheckInterval);
+        
+        if (gameState.gameMode === 'relax') {
+          gameState.timerInterval = setInterval(() => {
+            gameState.timeElapsed++;
+            updateTimer();
+          }, 1000);
+        } else {
+          // Timed mode: 5 minutes countdown
+          gameState.timeElapsed = 300;
+          updateTimer();
+          gameState.timerInterval = setInterval(() => {
+            gameState.timeElapsed--;
+            updateTimer();
+            if (gameState.timeElapsed <= 0) {
+              clearInterval(gameState.timerInterval);
+              showTimeUp();
+            }
+          }, 1000);
+        }
+        
+        // Start stuck detection (bonus hint after 60 seconds of no progress)
+        gameState.stuckCheckInterval = setInterval(() => {
+          const timeSinceLastWord = Date.now() - gameState.lastWordFoundTime;
+          if (timeSinceLastWord >= 60000 && gameState.foundWords.size < gameState.words.length) {
+            gameState.hintsRemaining++;
+            gameState.bonusHintsEarned++;
+            updateHintsDisplay();
+            showBonusNotification('💡 Stuck? Here\'s a bonus hint!');
+            gameState.lastWordFoundTime = Date.now(); // Reset timer
+          }
+        }, 10000); // Check every 10 seconds
+      }
+
+      function stopTimer() {
+        if (gameState.timerInterval) {
+          clearInterval(gameState.timerInterval);
+          gameState.timerInterval = null;
+        }
+        if (gameState.stuckCheckInterval) {
+          clearInterval(gameState.stuckCheckInterval);
+          gameState.stuckCheckInterval = null;
+        }
+      }
+
+      // ==================== GAME FLOW ====================
+      function startNewGame() {
+        stopTimer();
+        gameState.foundWords.clear();
+        gameState.timeElapsed = 0;
+        gameState.hintsRemaining = 3;
+        gameState.mistakeCount = 0;
+        gameState.successCount = 0;
+        gameState.lastWordFoundTime = Date.now();
+        gameState.bonusHintsEarned = 0;
+        gameState.totalScore = 0;
+        gameState.wordsFoundWithoutHint = 0;
+        
+        generatePuzzle();
+            gameState.wordPositions.forEach(wp => {
+                wp.found = false;
+                wp.usedHint = false;
+            });
+        renderGrid();
+        renderWordList();
+        updateProgress();
+        updateTimer();
+        updateDifficultyBadge();
+        updateHintsDisplay();
+        updateLiveStats();
+        
+        elements.themeDisplay.textContent = wordThemes[gameState.theme].name;
+        
+        startTimer();
+        saveGameProgress();
+      }
+
+      function restartGame() {
+        stopTimer();
+        gameState.foundWords.clear();
+        gameState.timeElapsed = 0;
+        gameState.hintsRemaining = 3;
+        gameState.mistakeCount = 0;
+        gameState.successCount = 0;
+        gameState.lastWordFoundTime = Date.now();
+        gameState.totalScore = 0;
+        gameState.wordsFoundWithoutHint = 0;
+        gameState.bonusHintsEarned = 0;
+        
+        // Reset found + hint status
+        gameState.wordPositions.forEach(wp => {
+        wp.found = false;
+        wp.usedHint = false;
+        });
+
+        
+        renderGrid();
+        renderWordList();
+        updateProgress();
+        updateTimer();
+        updateLiveStats();
+        updateHintsDisplay();
+        startTimer();
+        saveGameProgress();
+      }
+      
+      function restartNewSameSettings() {
+        startNewGame();
+      }
+      
+      function restartNewTheme() {
+        // Cycle to next theme
+        const themes = Object.keys(wordThemes);
+        const currentIndex = themes.indexOf(gameState.theme);
+        gameState.theme = themes[(currentIndex + 1) % themes.length];
+        startNewGame();
+      }
+
+      function updateDifficultyBadge() {
+        const badge = elements.difficultyBadge;
+        const colors = {
+          easy: 'bg-emerald-500/20 text-emerald-400',
+          medium: 'bg-amber-500/20 text-amber-400',
+          hard: 'bg-red-500/20 text-red-400'
+        };
+        
+        badge.className = `px-2 py-1 text-xs font-medium rounded-full ${colors[gameState.difficulty]}`;
+        badge.textContent = gameState.difficulty.charAt(0).toUpperCase() + gameState.difficulty.slice(1);
+      }
+
+      function updateHintsDisplay() {
+        elements.hintsRemaining.textContent = `💡 ${gameState.hintsRemaining}`;
+      }
+
+      // ==================== HINTS ====================
+      function useHint() {
+        if (gameState.hintsRemaining <= 0) return;
+        
+        // Find an unfound word
+        const unfoundWords = gameState.wordPositions.filter(wp => !wp.found);
+        if (!unfoundWords.length) return;
+
+        const unfound = unfoundWords[Math.floor(Math.random() * unfoundWords.length)];
+        
+        gameState.hintsRemaining--;
+        updateHintsDisplay();
+
+        // Mark this word as "hinted" so we know not to count it for bonus hints
+        unfound.usedHint = true;
+        
+        // Highlight first letter briefly
+        const firstPos = unfound.positions[0];
+        const cell = getCellAt(firstPos.row, firstPos.col);
+        
+        if (cell) {
+          cell.style.backgroundColor = '#f59e0b';
+          cell.style.transform = 'scale(1.2)';
+          
+          setTimeout(() => {
+            if (!unfound.found) {
+              cell.style.backgroundColor = '';
+              cell.style.transform = '';
+            }
+          }, 2000);
+        }
+      }
+      // ==================== MODALS ====================
+      function showVictory() {
+        stopTimer();
+        
+        // Calculate accuracy
+        const totalAttempts = gameState.successCount + gameState.mistakeCount;
+        const accuracy = totalAttempts > 0 ? Math.round((gameState.successCount / totalAttempts) * 100) : 100;
+        
+        // Calculate stars with mistake penalty in timed mode
+        let stars = 1;
+        if (gameState.gameMode === 'relax') {
+          if (gameState.timeElapsed < 120) stars = 3;
+          else if (gameState.timeElapsed < 180) stars = 2;
+        } else {
+          // Timed mode - factor in mistakes
+          if (gameState.timeElapsed > 120 && gameState.mistakeCount < 5) stars = 3;
+          else if (gameState.timeElapsed > 60 && gameState.mistakeCount < 10) stars = 2;
+          else if (gameState.mistakeCount >= 15) stars = 1; // Too many mistakes
+        }
+        
+        // Calculate final score: base score + time bonus - mistake penalty
+        let timeBonus = 0;
+        if (gameState.gameMode === 'relax') {
+          timeBonus = Math.max(0, 300 - gameState.timeElapsed) * 2;
+        } else {
+          timeBonus = gameState.timeElapsed * 3;
+        }
+        
+        const mistakePenalty = gameState.mistakeCount * 10;
+        const finalScore = Math.max(0, gameState.totalScore + timeBonus - mistakePenalty);
+        
+        document.getElementById('victory-time').textContent = formatTime(
+          gameState.gameMode === 'relax' ? gameState.timeElapsed : 300 - gameState.timeElapsed
+        );
+        document.getElementById('victory-words').textContent = gameState.foundWords.size;
+        document.getElementById('victory-accuracy').textContent = `${accuracy}%`;
+        document.getElementById('victory-stars').textContent = '⭐'.repeat(stars);
+        document.getElementById('victory-score').textContent = finalScore;
+        
+        elements.victoryModal.classList.remove('hidden');
+        
+        // Confetti effect
+        createConfetti();
+        
+        // Save completed game
+        saveCompletedGame(stars);
+      }
+
+      function hideVictory() {
+        elements.victoryModal.classList.add('hidden');
+      }
+
+      function showTimeUp() {
+        showConfirm('Time\'s up! Start a new game?', () => {
+          startNewGame();
+        });
+      }
+
+      function showConfirm(message, onConfirm) {
+        document.getElementById('confirm-message').textContent = message;
+        elements.confirmModal.classList.remove('hidden');
+        
+        document.getElementById('confirm-ok').onclick = () => {
+          elements.confirmModal.classList.add('hidden');
+          onConfirm();
+        };
+        
+        document.getElementById('confirm-cancel').onclick = () => {
+          elements.confirmModal.classList.add('hidden');
+        };
+      }
+
+      // ==================== CONFETTI ====================
+      function createConfetti() {
+        const colors = ['#10b981', '#06b6d4', '#8b5cf6', '#ec4899', '#f59e0b'];
+        
+        for (let i = 0; i < 50; i++) {
+          setTimeout(() => {
+            const confetti = document.createElement('div');
+            confetti.className = 'confetti';
+            confetti.style.left = Math.random() * 100 + 'vw';
+            confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+            confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+            document.body.appendChild(confetti);
+            
+            setTimeout(() => confetti.remove(), 3000);
+          }, i * 50);
+        }
+      }
+
+      // ==================== SETTINGS ====================
+      function openSettings() {
+        elements.settingsModal.classList.remove('hidden');
+        updateSettingsUI();
+      }
+
+      function closeSettings() {
+        elements.settingsModal.classList.add('hidden');
+      }
+
+      function updateSettingsUI() {
+        // Difficulty buttons
+        document.querySelectorAll('.difficulty-btn').forEach(btn => {
+          const isActive = btn.dataset.difficulty === gameState.difficulty;
+          btn.className = `difficulty-btn px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+            isActive ? 'bg-emerald-500 text-white' : 'bg-slate-700/50 hover:bg-slate-700'
+          }`;
+        });
+        
+        // Size buttons
+        document.querySelectorAll('.size-btn').forEach(btn => {
+          const isActive = parseInt(btn.dataset.size) === gameState.gridSize;
+          btn.className = `size-btn px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+            isActive ? 'bg-emerald-500 text-white' : 'bg-slate-700/50 hover:bg-slate-700'
+          }`;
+        });
+        
+        // Mode buttons
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          const isActive = btn.dataset.mode === gameState.gameMode;
+          btn.className = `mode-btn px-3 py-2 rounded-lg text-xs font-medium transition-all ${
+            isActive ? 'bg-emerald-500 text-white' : 'bg-slate-700/50 hover:bg-slate-700'
+          }`;
+        });
+        
+        // Theme buttons
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          const isActive = btn.dataset.theme === gameState.theme;
+          btn.className = `theme-btn px-2 py-2 rounded-lg text-xs font-medium transition-all ${
+            isActive ? 'bg-emerald-500 text-white' : 'bg-slate-700/50 hover:bg-slate-700'
+          }`;
+        });
+        
+        // Color buttons
+        document.querySelectorAll('.color-btn').forEach(btn => {
+          const isActive = btn.dataset.color === gameState.highlightColor;
+          btn.style.borderColor = isActive ? 'white' : 'transparent';
+        });
+        
+        // Toggles
+        updateToggle('contrast-toggle', gameState.highContrast);
+        updateToggle('sound-toggle', gameState.soundEnabled);
+      }
+
+      function updateToggle(id, isOn) {
+        const toggle = document.getElementById(id);
+        if (!toggle) return;
+        const indicator = toggle.querySelector('span');
+        
+        if (isOn) {
+          toggle.classList.add('bg-emerald-500');
+          toggle.classList.remove('bg-slate-700');
+          indicator.style.transform = 'translateX(20px)';
+        } else {
+          toggle.classList.remove('bg-emerald-500');
+          toggle.classList.add('bg-slate-700');
+          indicator.style.transform = 'translateX(0)';
+        }
+      }
+
+      // ==================== DATA PERSISTENCE ====================
+      let savedGames = [];
+
+      async function saveGameProgress() {
+        if (!window.dataSdk) return;
+        
+        const gameData = {
+          id: gameState.puzzleId,
+          puzzle_id: gameState.puzzleId,
+          found_words: Array.from(gameState.foundWords).join(','),
+          time_elapsed: gameState.timeElapsed,
+          completed: false,
+          difficulty: gameState.difficulty,
+          grid_size: gameState.gridSize,
+          stars: 0,
+          created_at: new Date().toISOString()
+        };
+        
+        if (gameState.gameRecord) {
+          gameState.gameRecord.found_words = gameData.found_words;
+          gameState.gameRecord.time_elapsed = gameData.time_elapsed;
+          const result = await window.dataSdk.update(gameState.gameRecord);
+          if (!result.isOk) {
+            console.error('Failed to update game progress');
+          }
+        } else if (savedGames.length < 999) {
+          const result = await window.dataSdk.create(gameData);
+          if (!result.isOk) {
+            console.error('Failed to save game progress');
+          }
+        }
+      }
+
+      async function saveCompletedGame(stars) {
+        if (!window.dataSdk || !gameState.gameRecord) return;
+        
+        gameState.gameRecord.completed = true;
+        gameState.gameRecord.stars = stars;
+        gameState.gameRecord.found_words = Array.from(gameState.foundWords).join(',');
+        gameState.gameRecord.time_elapsed = gameState.timeElapsed;
+        
+        const result = await window.dataSdk.update(gameState.gameRecord);
+        if (!result.isOk) {
+          console.error('Failed to save completed game');
+        }
+      }
+
+      // ==================== SDK INITIALIZATION ====================
+      const dataHandler = {
+        onDataChanged(data) {
+          savedGames = data;
+        }
+      };
+
+      async function initDataSdk() {
+        if (window.dataSdk) {
+          const result = await window.dataSdk.init(dataHandler);
+          if (!result.isOk) {
+            console.error('Failed to initialize Data SDK');
+          }
+        }
+      }
+
+      function onConfigChange(newConfig) {
+        elements.titleDisplay.textContent = newConfig.game_title || defaultConfig.game_title;
+        document.body.style.backgroundColor = newConfig.background_color || defaultConfig.background_color;
+        const landingTitle = document.getElementById('landing-title');
+        if (landingTitle) {
+          landingTitle.textContent = newConfig.game_title || defaultConfig.game_title;
+        }
+      }
+
+      function mapToCapabilities(cfg) {
+        return {
+          recolorables: [
+            {
+              get: () => cfg.background_color || defaultConfig.background_color,
+              set: (v) => { cfg.background_color = v; window.elementSdk.setConfig({ background_color: v }); }
+            },
+            {
+              get: () => cfg.surface_color || defaultConfig.surface_color,
+              set: (v) => { cfg.surface_color = v; window.elementSdk.setConfig({ surface_color: v }); }
+            },
+            {
+              get: () => cfg.text_color || defaultConfig.text_color,
+              set: (v) => { cfg.text_color = v; window.elementSdk.setConfig({ text_color: v }); }
+            },
+            {
+              get: () => cfg.primary_color || defaultConfig.primary_color,
+              set: (v) => { cfg.primary_color = v; window.elementSdk.setConfig({ primary_color: v }); }
+            },
+            {
+              get: () => cfg.secondary_color || defaultConfig.secondary_color,
+              set: (v) => { cfg.secondary_color = v; window.elementSdk.setConfig({ secondary_color: v }); }
+            }
+          ],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        };
+      }
+
+      function mapToEditPanelValues(cfg) {
+        return new Map([
+          ['game_title', cfg.game_title || defaultConfig.game_title]
+        ]);
+      }
+
+      async function initElementSdk() {
+        if (window.elementSdk) {
+          await window.elementSdk.init({
+            defaultConfig,
+            onConfigChange: async (cfg) => {
+              config = { ...defaultConfig, ...cfg };
+              onConfigChange(config);
+            },
+            mapToCapabilities,
+            mapToEditPanelValues
+          });
+          config = { ...defaultConfig, ...window.elementSdk.config };
+          onConfigChange(config);
+        }
+      }
+
+      // ==================== EVENT LISTENERS ====================
+      function setupEventListeners() {
+        // Grid interactions
+        const grid = elements.gridContainer;
+        
+        grid.addEventListener('mousedown', handleSelectionStart);
+        grid.addEventListener('mousemove', handleSelectionMove);
+        document.addEventListener('mouseup', handleSelectionEnd);
+        
+        grid.addEventListener('touchstart', handleSelectionStart, { passive: false });
+        grid.addEventListener('touchmove', handleSelectionMove, { passive: false });
+        document.addEventListener('touchend', handleSelectionEnd);
+        
+        // Prevent context menu
+        grid.addEventListener('contextmenu', e => e.preventDefault());
+        
+        // Buttons
+        document.getElementById('new-game-btn').addEventListener('click', () => {
+          showConfirm('Start a new game? Current progress will be lost.', () => {
+            showLandingPage();
+            stopTimer();
+          });
+        });
+        
+        const restartBtn = document.getElementById('restart-btn');
+        const restartMenu = document.getElementById('restart-menu');
+        
+        restartBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          restartMenu.classList.toggle('hidden');
+        });
+        
+        // Close menu when clicking outside
+        document.addEventListener('click', (e) => {
+          if (!restartBtn.contains(e.target) && !restartMenu.contains(e.target)) {
+            restartMenu.classList.add('hidden');
+          }
+        });
+        
+        document.getElementById('restart-same').addEventListener('click', () => {
+          restartMenu.classList.add('hidden');
+          restartGame();
+        });
+        
+        document.getElementById('restart-new-same').addEventListener('click', () => {
+          restartMenu.classList.add('hidden');
+          restartNewSameSettings();
+        });
+        
+        document.getElementById('restart-new-theme').addEventListener('click', () => {
+          restartMenu.classList.add('hidden');
+          restartNewTheme();
+        });
+        
+        document.getElementById('hint-btn').addEventListener('click', useHint);
+        document.getElementById('close-settings').addEventListener('click', closeSettings);
+        document.getElementById('settings-backdrop').addEventListener('click', closeSettings);
+        
+        document.getElementById('apply-settings').addEventListener('click', () => {
+          closeSettings();
+          startNewGame();
+        });
+        
+        document.getElementById('play-again-btn').addEventListener('click', () => {
+          hideVictory();
+          showLandingPage();
+        });
+        
+        document.getElementById('share-btn').addEventListener('click', () => {
+          const text = `🔍 Word Search Pro\n✅ Found ${gameState.foundWords.size} words\n⏱️ Time: ${formatTime(gameState.timeElapsed)}\n⭐ Play now!`;
+          
+          if (navigator.share) {
+            navigator.share({ text }).catch(() => {});
+          } else {
+            navigator.clipboard.writeText(text).then(() => {
+              document.getElementById('share-btn').textContent = '✓';
+              setTimeout(() => {
+                document.getElementById('share-btn').innerHTML = `<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z"/></svg>`;
+              }, 1500);
+            });
+          }
+        });
+        
+        // Settings interactions
+        document.querySelectorAll('.difficulty-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            gameState.difficulty = btn.dataset.difficulty;
+            updateSettingsUI();
+          });
+        });
+        
+        document.querySelectorAll('.size-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            gameState.gridSize = parseInt(btn.dataset.size);
+            updateSettingsUI();
+          });
+        });
+        
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            gameState.gameMode = btn.dataset.mode;
+            updateSettingsUI();
+          });
+        });
+        
+        document.querySelectorAll('.theme-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            gameState.theme = btn.dataset.theme;
+            updateSettingsUI();
+          });
+        });
+        
+        document.querySelectorAll('.color-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            gameState.highlightColor = btn.dataset.color;
+            updateSettingsUI();
+          });
+        });
+        
+        const contrastToggles = document.querySelectorAll('#contrast-toggle');
+        contrastToggles.forEach(toggle => {
+          toggle.addEventListener('click', () => {
+            gameState.highContrast = !gameState.highContrast;
+            updateSettingsUI();
+          });
+        });
+        
+        const soundToggles = document.querySelectorAll('#sound-toggle');
+        soundToggles.forEach(toggle => {
+          toggle.addEventListener('click', () => {
+            gameState.soundEnabled = !gameState.soundEnabled;
+            updateSettingsUI();
+          });
+        });
+        
+        // Window resize
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+          clearTimeout(resizeTimeout);
+          resizeTimeout = setTimeout(renderGrid, 250);
+        });
+        
+        // Keyboard navigation
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            closeSettings();
+            hideVictory();
+            elements.confirmModal.classList.add('hidden');
+          }
+        });
+      }
+
+      // ==================== LANDING PAGE ====================
+      function showLandingPage() {
+        document.getElementById('landing-page').classList.remove('hidden');
+        document.getElementById('app').classList.add('hidden');
+      }
+
+      function showGameScreen() {
+        document.getElementById('landing-page').classList.add('hidden');
+        document.getElementById('app').classList.remove('hidden');
+        document.getElementById('app').classList.add('flex');
+      }
+
+      // ==================== INITIALIZATION ====================
+      async function init() {
+        await initElementSdk();
+        await initDataSdk();
+        setupEventListeners();
+        
+        // Show landing page first, don't start game yet
+        showLandingPage();
+        updateSettingsUI();
+        
+        // Start game button listener
+        document.getElementById('start-game-btn').addEventListener('click', () => {
+          showGameScreen();
+          startNewGame();
+        });
+      }
+
+      init();
+    })();
+  </script>
+<footer class="fixed bottom-0 left-0 right-0 text-center py-2">
+  <p class="text-xs text-slate-500">
+    Made by ~ Shankar Prasad pyke
+  </p>
+</footer>
+</html>
